@@ -67,7 +67,7 @@ final class Plugin {
 		( new Privacy( $orders ) )->hooks();
 		( new Menu() )->hooks();
 		( new OrdersPage( $orders, $fulfillment, $mailer, $tickets, $refunds ) )->hooks();
-		( new SalesBoardPage( $orders, $stock ) )->hooks();
+		( new SalesBoardPage( $orders, $stock, $tickets ) )->hooks();
 		( new CouponsPage( $coupons ) )->hooks();
 		( new ParticipantsPage( $tickets ) )->hooks();
 		( new DesignPage( $design ) )->hooks();
