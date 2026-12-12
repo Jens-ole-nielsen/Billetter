@@ -90,6 +90,28 @@ final class TicketRepository {
 	}
 
 	/**
+	 * Sequence, status and check-in time. The token stays in the table.
+	 *
+	 * @return list<object>
+	 */
+	public function summary_for_order( int $order_id ): array {
+		global $wpdb;
+
+		if ( $order_id < 1 ) {
+			return array();
+		}
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT sequence_no, status, checked_in_at FROM ' . Database::tickets_table() . ' WHERE order_id = %d ORDER BY sequence_no ASC',
+				$order_id
+			)
+		);
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
 	 * @return list<object>
 	 */
 	public function for_order( int $order_id ): array {

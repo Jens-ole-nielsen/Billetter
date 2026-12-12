@@ -863,6 +863,97 @@ check( str_contains( $board_template, 'Seneste ordrer' ) && str_contains( $board
 check( str_contains( $board_css, 'max-width: 32rem' ) && 2 === substr_count( $board_css, 'repeat(3, minmax(0, 1fr))' ) && ! str_contains( $board_css, 'grid-column: 1 / -1' ), 'sold, seats left and the amount share one row' );
 check( str_contains( $board_css, 'padding: 0.8rem 0.75rem 0' ) && str_contains( $board_css, 'width: calc(100% - 1.5rem)' ) && str_contains( $board_css, 'max-width: calc(32rem - 1.5rem)' ), 'the event and order cards match the width of the three fields' );
 check( str_contains( $orders_page, 'Åbn salget på telefonen' ) && str_contains( $orders_page, 'SalesBoard::PUBLIC_SLUG' ), 'the orders screen links to the short phone address' );
+
+check( 'board' === SalesBoard::screen( array() )['type'] && 0 === SalesBoard::screen( array() )['id'], 'the phone page stays the board without a detail id' );
+$order_screen = SalesBoard::screen( array( 'ordre' => '12', 'arr' => '4' ) );
+check( 'order' === $order_screen['type'] && 12 === $order_screen['id'], 'ordre= opens that order and wins over an event id' );
+$event_screen = SalesBoard::screen( array( 'arr' => '9' ) );
+check( 'event' === $event_screen['type'] && 9 === $event_screen['id'], 'arr= opens that event' );
+check( 0 === SalesBoard::screen( array( 'ordre' => 'tok_abc' ) )['id'], 'a purchase-link token is not an order id' );
+check( 0 === SalesBoard::id( 'cs_live_secret' ) && 0 === SalesBoard::id( '12abc' ) && 0 === SalesBoard::id( '0' ) && 0 === SalesBoard::id( '-3' ) && 0 === SalesBoard::id( '1.5' ) && 0 === SalesBoard::id( array( '1' ) ) && 0 === SalesBoard::id( '' ), 'only a positive integer is an id' );
+check( 7 === SalesBoard::id( 7 ) && 8 === SalesBoard::id( '8' ), 'a positive integer id is kept' );
+check( 'ordre=12' === SalesBoard::order_query( 12 ) && 'arr=4' === SalesBoard::event_query( 4 ), 'detail links use ordre and arr' );
+check( 'wp-admin/admin.php?page=fhb-orders&order_id=12' === SalesBoard::admin_order_path( 12 ), 'the phone order opens the existing admin order' );
+check( 'wp-admin/admin.php?page=fhb-orders&event_id=4' === SalesBoard::admin_event_orders_path( 4 ), 'the phone event opens the existing admin orders for that event' );
+check( '' === SalesBoard::admin_order_path( 0 ) && '' === SalesBoard::admin_event_orders_path( -1 ), 'an invalid id has no admin link' );
+$refresh_head = SalesBoard::head_tags( true );
+$still_head = SalesBoard::head_tags( false );
+check( str_contains( $refresh_head, 'noindex' ) && str_contains( $refresh_head, 'http-equiv="refresh"' ) && str_contains( $refresh_head, 'content="60"' ), 'the board keeps noindex and refreshes every 60 seconds' );
+check( str_contains( $still_head, 'noindex' ) && ! str_contains( $still_head, 'refresh' ), 'a detail view keeps noindex and does not auto-refresh' );
+$phone_order = SalesBoard::order_detail(
+	array(
+		'id' => 12,
+		'event_id' => 3,
+		'buyer_name' => 'Jens Olsen',
+		'buyer_email' => 'jens@example.com',
+		'buyer_phone' => '12345678',
+		'quantity' => 2,
+		'amount_ore' => 25000,
+		'discount_ore' => 5000,
+		'coupon_code' => 'SOMMER',
+		'payment_method' => 'stripe',
+		'status' => 'paid',
+		'paid_at' => '2026-11-01 18:00:00',
+		'refunded_ore' => 1000,
+		'remark' => 'Ved døren',
+		'tickets_sent_at' => '2026-11-01 18:01:00',
+		'failure_reason' => 'Kortet blev afvist',
+		'stripe_session_id' => 'cs_secret',
+		'stripe_payment_intent' => 'pi_secret',
+		'stripe_refund_ids' => 're_secret',
+		'public_token' => 'purchase-link-secret',
+	),
+	array(
+		array(
+			'sequence_no' => 1,
+			'status' => 'checked_in',
+			'checked_in_at' => '2026-11-02 19:00:00',
+			'token' => 'qr-secret',
+			'checked_in_by' => 4,
+		),
+		array(
+			'sequence_no' => 2,
+			'status' => 'valid',
+			'checked_in_at' => null,
+			'token' => 'qr-secret-2',
+		),
+	)
+);
+$phone_order_json = (string) json_encode( $phone_order );
+check( str_contains( $phone_order_json, 'Jens Olsen' ) && str_contains( $phone_order_json, 'jens@example.com' ) && str_contains( $phone_order_json, '12345678' ) && 2 === $phone_order['quantity'] && 25000 === $phone_order['amount_ore'] && 5000 === $phone_order['discount_ore'] && 'SOMMER' === $phone_order['coupon_code'], 'the order detail keeps buyer, quantity, amount, discount and code' );
+check( 'stripe' === $phone_order['payment_method'] && 'paid' === $phone_order['status'] && '2026-11-01 18:00:00' === $phone_order['paid_at'] && 1000 === $phone_order['refunded_ore'] && 'Ved døren' === $phone_order['remark'] && '2026-11-01 18:01:00' === $phone_order['tickets_sent_at'] && 'Kortet blev afvist' === $phone_order['failure_reason'], 'the order detail keeps payment, status, paid time, refund, note, sent time and failure' );
+check( 2 === count( $phone_order['tickets'] ) && 1 === $phone_order['tickets'][0]['sequence'] && 'checked_in' === $phone_order['tickets'][0]['status'] && '2026-11-02 19:00:00' === $phone_order['tickets'][0]['checked_in_at'] && 'valid' === $phone_order['tickets'][1]['status'] && '' === $phone_order['tickets'][1]['checked_in_at'], 'each ticket keeps its status and check-in time' );
+check( ! str_contains( $phone_order_json, 'cs_secret' ) && ! str_contains( $phone_order_json, 'pi_secret' ) && ! str_contains( $phone_order_json, 're_secret' ) && ! str_contains( $phone_order_json, 'purchase-link-secret' ) && ! str_contains( $phone_order_json, 'qr-secret' ) && ! array_key_exists( 'checked_in_by', $phone_order['tickets'][0] ), 'the order detail drops Stripe ids, purchase tokens and ticket secrets' );
+check( 'Tjekket ind' === SalesBoard::checkin_state( 'checked_in', '2026-11-02 19:00:00' ) && 'Ikke tjekket ind' === SalesBoard::checkin_state( 'valid', '' ) && 'Ikke tjekket ind' === SalesBoard::checkin_state( 'cancelled', '0000-00-00 00:00:00' ), 'check-in state is checked in or not' );
+check( 'Fremmødt' === SalesBoard::ticket_status_label( 'checked_in' ) && 'Annulleret' === SalesBoard::ticket_status_label( 'cancelled' ) && 'Ikke brugt' === SalesBoard::ticket_status_label( 'valid' ), 'ticket status is Danish and has no code' );
+$phone_card = SalesBoard::order_card(
+	array(
+		'id' => 12,
+		'buyer_name' => 'Jens Olsen',
+		'quantity' => 2,
+		'amount_ore' => 25000,
+		'status' => 'paid',
+		'created_at' => '2026-11-01 18:00:00',
+		'public_token' => 'purchase-link-secret',
+		'stripe_payment_intent' => 'pi_secret',
+	)
+);
+$phone_card_json = (string) json_encode( $phone_card );
+check( 12 === $phone_card['id'] && 'Jens Olsen' === $phone_card['buyer_name'] && 2 === $phone_card['quantity'] && 25000 === $phone_card['amount_ore'] && 'paid' === $phone_card['status'], 'an event lists each order with id, buyer, quantity, amount and status' );
+check( ! str_contains( $phone_card_json, 'purchase-link-secret' ) && ! str_contains( $phone_card_json, 'pi_secret' ), 'an event order card drops secrets' );
+check( str_contains( $board_template, 'ordre=' ) && str_contains( $board_template, 'arr=' ), 'event and order cards link into /salg' );
+check( str_contains( $board_page, 'SalesBoard::head_tags( true )' ) && str_contains( $board_page, 'SalesBoard::head_tags( false )' ), 'only the board asks for the 60 second refresh' );
+check( str_contains( $board_page, 'SalesBoard::screen' ) && ! str_contains( $board_page, 'find_by_public_token' ) && ! str_contains( $board_page, 'public_token' ), 'details use the integer id and never the purchase token' );
+$order_detail_template = (string) file_get_contents( dirname( __DIR__ ) . '/templates/board-order.php' );
+$event_detail_template = (string) file_get_contents( dirname( __DIR__ ) . '/templates/board-event.php' );
+check( str_contains( $order_detail_template, 'Tilbage' ) && str_contains( $order_detail_template, 'Åbn i administration' ) && str_contains( $event_detail_template, 'Tilbage' ) && str_contains( $event_detail_template, 'Åbn i administration' ), 'both details link back to the board and on to administration' );
+check( str_contains( $order_detail_template, 'E-mail' ) && str_contains( $order_detail_template, 'Telefon' ) && str_contains( $order_detail_template, 'Rabat' ) && str_contains( $order_detail_template, 'Rabatkode' ) && str_contains( $order_detail_template, 'Betalt' ) && str_contains( $order_detail_template, 'Refunderet' ) && str_contains( $order_detail_template, 'Bemærkning' ) && str_contains( $order_detail_template, 'Billetter sendt' ) && str_contains( $order_detail_template, 'Fejl' ) && str_contains( $order_detail_template, 'Billetter' ), 'the order detail names the buyer, money, payment and ticket fields' );
+check( ! str_contains( strtolower( $order_detail_template ), 'stripe' ) && ! str_contains( strtolower( $order_detail_template ), 'token' ) && ! str_contains( strtolower( $order_detail_template ), 'qr' ) && ! str_contains( $order_detail_template, 'fhb_refund' ) && ! str_contains( $order_detail_template, 'admin-post' ) && ! str_contains( strtolower( $order_detail_template ), 'gensend' ), 'the order detail has no secrets and no refund or resend action' );
+check( str_contains( $event_detail_template, 'ordre=' ) && str_contains( $event_detail_template, 'Solgt' ) && ! str_contains( strtolower( $event_detail_template ), 'token' ), 'the event detail links each order to its detail' );
+check( ! str_contains( $order_detail_template, 'http-equiv="refresh"' ) && ! str_contains( $event_detail_template, 'http-equiv="refresh"' ), 'detail templates do not refresh themselves' );
+$plugin_file = (string) file_get_contents( dirname( __DIR__ ) . '/forsamlingshus-billetter.php' );
+$readme_file = (string) file_get_contents( dirname( __DIR__ ) . '/readme.txt' );
+check( str_contains( $plugin_file, 'Version: 1.7.16' ) && str_contains( $plugin_file, "define( 'FHB_VERSION', '1.7.16' )" ) && str_contains( $readme_file, 'Stable tag: 1.7.16' ) && str_contains( $readme_file, '= 1.7.16 =' ), 'the plugin version is 1.7.16' );
 $paid_mail = AdminNotice::message( 'paid', "Vildt\naften", "Jens\nOlsen", 2, '698,00 kr.', 'FHB-00012' );
 check( 'Ordre betalt: Vildt aften' === $paid_mail['subject'] && ! str_contains( $paid_mail['subject'], "\n" ), 'a paid order tells the administrator which event' );
 check( str_contains( $paid_mail['body'], 'En ordre er betalt.' ) && str_contains( $paid_mail['body'], 'Arrangement: Vildt aften' ) && str_contains( $paid_mail['body'], 'Køber: Jens Olsen' ) && str_contains( $paid_mail['body'], 'Antal: 2 billetter' ) && str_contains( $paid_mail['body'], 'Beløb: 698,00 kr.' ) && str_contains( $paid_mail['body'], 'Ordre: FHB-00012' ), 'the paid notice names event, buyer, quantity and amount' );

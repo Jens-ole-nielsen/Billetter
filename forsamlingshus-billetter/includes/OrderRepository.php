@@ -271,6 +271,48 @@ final class OrderRepository {
 	}
 
 	/**
+	 * One order for the phone, without Stripe ids or the purchase link.
+	 */
+	public function find_for_board( int $id ): ?object {
+		global $wpdb;
+
+		if ( $id < 1 ) {
+			return null;
+		}
+
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT id, event_id, buyer_name, buyer_email, buyer_phone, quantity, amount_ore, discount_ore, coupon_code, status, remark, payment_method, refunded_ore, paid_at, tickets_sent_at, failure_reason, created_at FROM ' . Database::orders_table() . ' WHERE id = %d',
+				$id
+			)
+		);
+
+		return $row instanceof \stdClass ? $row : null;
+	}
+
+	/**
+	 * Every order on one event, newest first, without Stripe ids or the purchase link.
+	 *
+	 * @return list<object>
+	 */
+	public function for_event( int $event_id ): array {
+		global $wpdb;
+
+		if ( $event_id < 1 ) {
+			return array();
+		}
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT id, event_id, buyer_name, buyer_email, buyer_phone, quantity, amount_ore, discount_ore, coupon_code, status, remark, payment_method, refunded_ore, paid_at, tickets_sent_at, failure_reason, created_at FROM ' . Database::orders_table() . ' WHERE event_id = %d ORDER BY id DESC',
+				$event_id
+			)
+		);
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
 	 * Newest orders that are still a sale: paid, awaiting invoice, or a checkout in progress.
 	 *
 	 * @return list<object>

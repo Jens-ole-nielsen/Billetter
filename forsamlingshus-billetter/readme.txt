@@ -4,7 +4,7 @@ Tags: tickets, events, stripe, mobilepay
 Requires at least: 6.4
 Tested up to: 6.4
 Requires PHP: 8.1
-Stable tag: 1.7.15
+Stable tag: 1.7.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,7 +44,7 @@ Ja. Mailen går til webstedets administrationsmail, den adresse der står under 
 
 = Hvordan følger jeg salget på telefonen? =
 
-Åbn /salg på sitet, for eksempel https://hoerbyforsamlingshus.dk/salg. Det er det samme WordPress-login som wp-admin, og den samme side som før. Kun brugere, der kan se ordrer, har adgang.
+Åbn /salg på sitet, for eksempel https://hoerbyforsamlingshus.dk/salg. Det er det samme WordPress-login som wp-admin, og den samme side som før. Kun brugere, der kan se ordrer, har adgang. Tryk på et arrangement for at se alle dets ordrer, eller på en ordre for at se køber, betaling og billetter. På ordren åbner «Åbn i administration» den samme ordre i wp-admin. På arrangementet åbner knappen ordrerne for det arrangement. Refundering og gensendelse sker kun der.
 
 = Hvordan virker indtjekning? =
 
@@ -59,6 +59,11 @@ Nej. Deaktivering og almindelig sletning beholder ordrer og billetter. Sæt `def
 Nej. Stripe dækker kort og MobilePay, når det er slået til i Stripe. Faktura efter aftale er den anden mulighed.
 
 == Changelog ==
+
+= 1.7.16 =
+* På /salg kan et ordrekort åbnes. Siden viser køber, e-mail, telefon, antal, beløb, rabat, rabatkode, betaling, status, betalt tidspunkt, refunderet beløb, bemærkning, hvornår billetterne er sendt, fejlårsag og hver billet med status og indtjekning. Stripe-numre, billetkoder og QR-koder vises ikke.
+* Et arrangementskort åbner arrangementet og alle dets ordrer. Hver ordre kan åbnes derfra.
+* Detaljerne har et link tilbage til /salg og knappen «Åbn i administration». På en ordre åbner den ordren i wp-admin. På et arrangement åbner den ordrerne for det arrangement. Refundering og gensendelse sker stadig kun i wp-admin. Detaljesiderne genindlæses ikke automatisk.
 
 = 1.7.15 =
 * Nedtællingen før billetsalget skriver tiden ind i teksten. Siden genindlæses ikke, så browserens blå streg ikke starter forfra.

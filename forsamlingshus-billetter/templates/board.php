@@ -9,8 +9,8 @@
  * @var string $sold
  * @var string $remaining
  * @var string $amount
- * @var list<array{title:string,when:string,sold:string,remaining:string,amount:string,reserved:string}> $events
- * @var list<array{number:string,buyer:string,event:string,quantity:string,amount:string,status:string,when:string}> $orders
+ * @var list<array{id:int,title:string,when:string,sold:string,remaining:string,amount:string,reserved:string}> $events
+ * @var list<array{id:int,number:string,buyer:string,event:string,quantity:string,amount:string,status:string,when:string}> $orders
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -33,7 +33,7 @@ defined( 'ABSPATH' ) || exit;
 	<p class="fhb-board-empty"><?php esc_html_e( 'Ingen aktuelle arrangementer.', 'forsamlingshus-billetter' ); ?></p>
 <?php else : ?>
 	<?php foreach ( $events as $event ) : ?>
-		<article class="fhb-board-event">
+		<a class="fhb-board-event" href="<?php echo esc_url( home_url( '/' . \Forsamlingshus\Billetter\SalesBoard::PUBLIC_SLUG . '/?arr=' . (int) $event['id'] ) ); ?>">
 			<h2><?php echo esc_html( $event['title'] ); ?></h2>
 			<?php if ( '' !== $event['when'] ) : ?>
 				<p class="fhb-board-when"><?php echo esc_html( $event['when'] ); ?></p>
@@ -46,7 +46,8 @@ defined( 'ABSPATH' ) || exit;
 			<?php if ( '' !== $event['reserved'] ) : ?>
 				<p class="fhb-board-hold"><?php echo esc_html( sprintf( /* translators: %s: reserved tickets */ __( 'Reserveret: %s', 'forsamlingshus-billetter' ), $event['reserved'] ) ); ?></p>
 			<?php endif; ?>
-		</article>
+			<p class="fhb-board-open"><?php esc_html_e( 'Se arrangement', 'forsamlingshus-billetter' ); ?></p>
+		</a>
 	<?php endforeach; ?>
 <?php endif; ?>
 
@@ -56,14 +57,15 @@ defined( 'ABSPATH' ) || exit;
 		<p class="fhb-board-empty"><?php esc_html_e( 'Ingen ordrer endnu.', 'forsamlingshus-billetter' ); ?></p>
 	<?php else : ?>
 		<?php foreach ( $orders as $order ) : ?>
-			<article class="fhb-board-order">
+			<a class="fhb-board-order" href="<?php echo esc_url( home_url( '/' . \Forsamlingshus\Billetter\SalesBoard::PUBLIC_SLUG . '/?ordre=' . (int) $order['id'] ) ); ?>">
 				<p class="fhb-board-order-line"><strong><?php echo esc_html( $order['number'] ); ?></strong> <span><?php echo esc_html( $order['status'] ); ?></span></p>
 				<p><?php echo esc_html( $order['buyer'] ); ?> · <?php echo esc_html( $order['quantity'] ); ?> · <?php echo esc_html( $order['amount'] ); ?></p>
 				<p class="fhb-board-when"><?php echo esc_html( $order['event'] ); ?></p>
 				<?php if ( '' !== $order['when'] ) : ?>
 					<p class="fhb-board-when"><?php echo esc_html( $order['when'] ); ?></p>
 				<?php endif; ?>
-			</article>
+				<p class="fhb-board-open"><?php esc_html_e( 'Se ordre', 'forsamlingshus-billetter' ); ?></p>
+			</a>
 		<?php endforeach; ?>
 	<?php endif; ?>
 </section>

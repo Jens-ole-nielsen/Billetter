@@ -27,6 +27,10 @@ final class SalesBoard {
 
 	public const RECENT = 15;
 
+	public const ORDER_PARAM = 'ordre';
+
+	public const EVENT_PARAM = 'arr';
+
 	public static function url_path(): string {
 		return 'wp-admin/admin.php?page=' . self::PAGE;
 	}
@@ -106,5 +110,177 @@ final class SalesBoard {
 			'remaining' => $remaining,
 			'amount_ore' => $amount,
 		);
+	}
+
+	/**
+	 * Board, one order, or one event. An order id wins when both are present.
+	 * Anything that is not a positive integer is an empty detail, never a token lookup.
+	 *
+	 * @param array<string, mixed> $query
+	 * @return array{type:string,id:int}
+	 */
+	public static function screen( array $query ): array {
+		if ( array_key_exists( self::ORDER_PARAM, $query ) ) {
+			return array(
+				'type' => 'order',
+				'id' => self::id( $query[ self::ORDER_PARAM ] ),
+			);
+		}
+		if ( array_key_exists( self::EVENT_PARAM, $query ) ) {
+			return array(
+				'type' => 'event',
+				'id' => self::id( $query[ self::EVENT_PARAM ] ),
+			);
+		}
+
+		return array(
+			'type' => 'board',
+			'id' => 0,
+		);
+	}
+
+	/**
+	 * Positive integer only. Tokens, decimals and arrays are rejected.
+	 */
+	public static function id( mixed $value ): int {
+		if ( is_int( $value ) ) {
+			return $value > 0 ? $value : 0;
+		}
+		if ( ! is_string( $value ) || 1 !== preg_match( '/^[1-9][0-9]{0,17}$/', $value ) ) {
+			return 0;
+		}
+
+		return (int) $value;
+	}
+
+	public static function order_query( int $id ): string {
+		$id = self::id( $id );
+		if ( $id < 1 ) {
+			return '';
+		}
+
+		return self::ORDER_PARAM . '=' . $id;
+	}
+
+	public static function event_query( int $id ): string {
+		$id = self::id( $id );
+		if ( $id < 1 ) {
+			return '';
+		}
+
+		return self::EVENT_PARAM . '=' . $id;
+	}
+
+	public static function admin_order_path( int $id ): string {
+		$id = self::id( $id );
+		if ( $id < 1 ) {
+			return '';
+		}
+
+		return 'wp-admin/admin.php?page=fhb-orders&order_id=' . $id;
+	}
+
+	public static function admin_event_orders_path( int $id ): string {
+		$id = self::id( $id );
+		if ( $id < 1 ) {
+			return '';
+		}
+
+		return 'wp-admin/admin.php?page=fhb-orders&event_id=' . $id;
+	}
+
+	/**
+	 * Shared head tags. The board refreshes. A detail view does not.
+	 */
+	public static function head_tags( bool $refresh ): string {
+		$tags = '<meta name="robots" content="noindex, nofollow">';
+		if ( $refresh ) {
+			$tags .= '<meta http-equiv="refresh" content="60">';
+		}
+
+		return $tags;
+	}
+
+	/**
+	 * Fields the phone may show. Stripe ids, the purchase link and ticket secrets are dropped.
+	 *
+	 * @param array<string, mixed>        $order
+	 * @param list<array<string, mixed>>  $tickets
+	 * @return array{id:int,event_id:int,buyer_name:string,buyer_email:string,buyer_phone:string,quantity:int,amount_ore:int,discount_ore:int,coupon_code:string,payment_method:string,status:string,paid_at:string,refunded_ore:int,remark:string,tickets_sent_at:string,failure_reason:string,tickets:list<array{sequence:int,status:string,checked_in_at:string}>}
+	 */
+	public static function order_detail( array $order, array $tickets ): array {
+		$rows = array();
+		foreach ( $tickets as $ticket ) {
+			if ( ! is_array( $ticket ) ) {
+				continue;
+			}
+			$checked = $ticket['checked_in_at'] ?? '';
+			$rows[] = array(
+				'sequence' => max( 0, (int) ( $ticket['sequence_no'] ?? 0 ) ),
+				'status' => self::text( $ticket['status'] ?? '' ),
+				'checked_in_at' => is_string( $checked ) ? $checked : '',
+			);
+		}
+
+		return array(
+			'id' => self::id( $order['id'] ?? 0 ),
+			'event_id' => self::id( $order['event_id'] ?? 0 ),
+			'buyer_name' => self::text( $order['buyer_name'] ?? '' ),
+			'buyer_email' => self::text( $order['buyer_email'] ?? '' ),
+			'buyer_phone' => self::text( $order['buyer_phone'] ?? '' ),
+			'quantity' => max( 0, (int) ( $order['quantity'] ?? 0 ) ),
+			'amount_ore' => (int) ( $order['amount_ore'] ?? 0 ),
+			'discount_ore' => max( 0, (int) ( $order['discount_ore'] ?? 0 ) ),
+			'coupon_code' => self::text( $order['coupon_code'] ?? '' ),
+			'payment_method' => self::text( $order['payment_method'] ?? '' ),
+			'status' => self::text( $order['status'] ?? '' ),
+			'paid_at' => self::text( $order['paid_at'] ?? '' ),
+			'refunded_ore' => max( 0, (int) ( $order['refunded_ore'] ?? 0 ) ),
+			'remark' => self::text( $order['remark'] ?? '' ),
+			'tickets_sent_at' => self::text( $order['tickets_sent_at'] ?? '' ),
+			'failure_reason' => self::text( $order['failure_reason'] ?? '' ),
+			'tickets' => $rows,
+		);
+	}
+
+	/**
+	 * One row on an event. Secrets on the order are not copied.
+	 *
+	 * @param array<string, mixed> $order
+	 * @return array{id:int,buyer_name:string,quantity:int,amount_ore:int,status:string,created_at:string}
+	 */
+	public static function order_card( array $order ): array {
+		return array(
+			'id' => self::id( $order['id'] ?? 0 ),
+			'buyer_name' => self::text( $order['buyer_name'] ?? '' ),
+			'quantity' => max( 0, (int) ( $order['quantity'] ?? 0 ) ),
+			'amount_ore' => (int) ( $order['amount_ore'] ?? 0 ),
+			'status' => self::text( $order['status'] ?? '' ),
+			'created_at' => self::text( $order['created_at'] ?? '' ),
+		);
+	}
+
+	public static function checkin_state( string $status, ?string $checked_in_at ): string {
+		if ( 'checked_in' === $status ) {
+			return 'Tjekket ind';
+		}
+		if ( ! is_string( $checked_in_at ) || '' === $checked_in_at || str_starts_with( $checked_in_at, '0000-00-00' ) ) {
+			return 'Ikke tjekket ind';
+		}
+
+		return 'Tjekket ind';
+	}
+
+	public static function ticket_status_label( string $status ): string {
+		return match ( $status ) {
+			'checked_in' => 'Fremmødt',
+			'cancelled' => 'Annulleret',
+			'valid' => 'Ikke brugt',
+			default => $status,
+		};
+	}
+
+	private static function text( mixed $value ): string {
+		return is_string( $value ) ? $value : '';
 	}
 }
